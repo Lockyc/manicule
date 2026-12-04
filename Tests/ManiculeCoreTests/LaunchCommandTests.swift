@@ -9,33 +9,39 @@ final class LaunchCommandTests: XCTestCase {
 
     func testChromeProfileTab() {
         let c = Launch.command(for: URL(string: "https://example.com/a?b=1")!, target: target(.chrome, "Profile 3"), installedWebApps: [])
-        XCTAssertEqual(c, LaunchCommand(executable: "/usr/bin/open", arguments:
-            ["-na", "Google Chrome", "--args", "--profile-directory=Profile 3", "https://example.com/a?b=1"]))
+        XCTAssertEqual(c, LaunchCommand(executable: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                                        arguments: ["--profile-directory=Profile 3", "https://example.com/a?b=1"]))
+    }
+
+    func testChromeRunsFromTheInstalledApp() {
+        let c = Launch.command(for: URL(string: "https://example.com")!, target: target(.chrome, nil), installedWebApps: [],
+                               app: "/Apps/Chrome.app")
+        XCTAssertEqual(c, LaunchCommand(executable: "/Apps/Chrome.app/Contents/MacOS/Google Chrome",
+                                        arguments: ["https://example.com"]))
     }
 
     func testChromeDocInInstalledWebApp() {
         let u = "https://docs.google.com/document/d/abc/edit"
         let t = target(.chrome, "Profile 3")
         XCTAssertEqual(Launch.command(for: URL(string: u)!, target: t, installedWebApps: [docsID]).arguments,
-            ["-na", "Google Chrome", "--args", "--profile-directory=Profile 3", "--app-id=" + docsID,
-             "--app-launch-url-for-shortcuts-menu-item=" + u])
+            ["--profile-directory=Profile 3", "--app-id=" + docsID, "--app-launch-url-for-shortcuts-menu-item=" + u])
         XCTAssertEqual(Launch.command(for: URL(string: u)!, target: t, installedWebApps: []).arguments,
-            ["-na", "Google Chrome", "--args", "--profile-directory=Profile 3", u])
+            ["--profile-directory=Profile 3", u])
     }
 
     func testChromiumUsesChromiumApp() {
         let c = Launch.command(for: URL(string: "https://example.com")!, target: target(.chromium, "Default"), installedWebApps: [])
-        XCTAssertEqual(Array(c.arguments.prefix(2)), ["-na", "Chromium"])
+        XCTAssertEqual(c.executable, "/Applications/Chromium.app/Contents/MacOS/Chromium")
     }
 
     func testFirefoxProfile() {
         let u = URL(string: "https://example.com")!
         let c = Launch.command(for: u, target: target(.firefox, "Profiles/x.default-release"), installedWebApps: [],
-                               firefoxApp: "/Apps/Firefox.app", firefoxRoot: "/Support/Firefox")
+                               app: "/Apps/Firefox.app", firefoxRoot: "/Support/Firefox")
         XCTAssertEqual(c, LaunchCommand(executable: "/Apps/Firefox.app/Contents/MacOS/firefox", arguments:
             ["--profile", "/Support/Firefox/Profiles/x.default-release", "--new-tab", "https://example.com"]))
         let n = Launch.command(for: u, target: target(.firefox, nil), installedWebApps: [],
-                               firefoxApp: "/Apps/Firefox.app", firefoxRoot: "/Support/Firefox")
+                               app: "/Apps/Firefox.app", firefoxRoot: "/Support/Firefox")
         XCTAssertEqual(n.arguments, ["--new-tab", "https://example.com"])
     }
 

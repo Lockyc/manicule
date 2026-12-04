@@ -80,7 +80,7 @@ the config **unpinned**; discovery refreshes emails but never renames, reorders,
 target.
 
 A Google file opens in the profile's web app when installed there:
-`open -na "Google Chrome" --args --profile-directory=<dir> --app-id=<id> --app-launch-url-for-shortcuts-menu-item=<url>`.
+Chrome's binary with `--profile-directory=<dir> --app-id=<id> --app-launch-url-for-shortcuts-menu-item=<url>`.
 
 ## Conventions
 

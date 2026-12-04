@@ -13,18 +13,33 @@ public struct LaunchCommand: Equatable, Sendable {
 public enum Launch {
     static let open = "/usr/bin/open"
 
+    /// The app bundle and the binary inside it, for the browsers launched through their binary.
+    static func appName(_ browser: Browser) -> String? {
+        switch browser {
+        case .chrome: "Google Chrome"
+        case .chromium: "Chromium"
+        case .firefox: "Firefox"
+        case .safari, .flotilla, .cooee: nil
+        }
+    }
+
     /// The command that opens `url` in `target`. The URL is passed through unaltered; for a
     /// flotilla window or group it travels whole inside flotilla's own URL.
-    /// Firefox is launched through its own binary: it hands the URL to an already-running
-    /// instance of that profile, where `open -na` would start a second instance.
+    /// Chrome, Chromium and Firefox are launched through their own binary, from `app` (the
+    /// bundle path, `/Applications/<name>.app` when nil): it hands the URL to the instance
+    /// already running and exits, where `open -na` would register a second app instance that
+    /// takes the activation and leaves the browser behind other windows.
     public static func command(
         for url: URL,
         target: Target,
         installedWebApps: Set<String>,
-        firefoxApp: String = "/Applications/Firefox.app",
+        app: String? = nil,
         firefoxRoot: String = ProfileDiscovery.folder(of: .firefox, home: URL(fileURLWithPath: NSHomeDirectory()))!.path
     ) -> LaunchCommand {
         let link = url.absoluteString
+        let binary = appName(target.browser).map { name in
+            (app ?? "/Applications/\(name).app") + "/Contents/MacOS/" + (target.browser == .firefox ? "firefox" : name)
+        } ?? ""
         switch target.browser {
         case .safari:
             return LaunchCommand(executable: open, arguments: ["-a", "Safari", link])
@@ -40,31 +55,29 @@ public enum Launch {
                 args += ["--profile", firefoxRoot + "/" + profile]
             }
             args += ["--new-tab", link]
-            return LaunchCommand(executable: firefoxApp + "/Contents/MacOS/firefox", arguments: args)
+            return LaunchCommand(executable: binary, arguments: args)
         case .chrome, .chromium:
-            var cmd = chromeBase(target)
-            if let app = GoogleLink(url: url)?.webApp, installedWebApps.contains(app.chromeAppID) {
-                cmd.arguments += ["--app-id=" + app.chromeAppID,
-                                  "--app-launch-url-for-shortcuts-menu-item=" + link]
+            var args = profileArgument(target)
+            if let webApp = GoogleLink(url: url)?.webApp, installedWebApps.contains(webApp.chromeAppID) {
+                args += ["--app-id=" + webApp.chromeAppID, "--app-launch-url-for-shortcuts-menu-item=" + link]
             } else {
-                cmd.arguments.append(link)
+                args.append(link)
             }
-            return cmd
+            return LaunchCommand(executable: binary, arguments: args)
         }
     }
 
-    /// Opens the installed web app itself, without a document.
+    /// Opens the installed web app itself, without a document. A generated launcher runs this
+    /// from a shell script with nothing to check whether Chrome is running, so it goes through
+    /// `open -na`: Chrome's binary run there would become the launcher's own process.
     public static func webAppCommand(app: WebApp, target: Target) -> LaunchCommand {
-        var cmd = chromeBase(target)
-        cmd.arguments.append("--app-id=" + app.chromeAppID)
-        return cmd
+        LaunchCommand(executable: open,
+                      arguments: ["-na", appName(target.browser)!, "--args"]
+                        + profileArgument(target) + ["--app-id=" + app.chromeAppID])
     }
 
-    private static func chromeBase(_ target: Target) -> LaunchCommand {
-        var args = ["-na", target.browser == .chromium ? "Chromium" : "Google Chrome", "--args"]
-        if let profile = target.profile, !profile.isEmpty {
-            args.append("--profile-directory=" + profile)
-        }
-        return LaunchCommand(executable: open, arguments: args)
+    private static func profileArgument(_ target: Target) -> [String] {
+        guard let profile = target.profile, !profile.isEmpty else { return [] }
+        return ["--profile-directory=" + profile]
     }
 }

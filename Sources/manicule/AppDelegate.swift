@@ -139,14 +139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let apps = model.discovered
             .first { $0.browser == target.browser && ($0.directory == (target.profile ?? "")) }?
             .installedWebApps ?? []
-        let command: LaunchCommand
-        if target.browser == .firefox,
-           let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Browser.firefox.bundleID) {
-            command = Launch.command(for: link.url, target: target, installedWebApps: apps, firefoxApp: app.path)
-        } else {
-            command = Launch.command(for: link.url, target: target, installedWebApps: apps)
-        }
-        do { try launcher.run(command) } catch {
+        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: target.browser.bundleID)?.path
+        let command = Launch.command(for: link.url, target: target, installedWebApps: apps, app: app)
+        do { try launcher.run(command, label: target.name) } catch {
             Self.log.error("launch failed for \(target.name, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
     }
