@@ -62,9 +62,23 @@ final class Launcher {
         }
     }
 
-    /// Opening a running app through Launch Services activates it, as `open -a` does.
+    /// Opening a running app through Launch Services activates it. A plain open also sends the
+    /// app the Dock-click reopen event, and a browser with no window on screen (all minimized, or
+    /// on another Space) answers it with a new window. An open that carries an event of its own
+    /// sends that event in place of the reopen; this one is Manicule's, which no browser handles.
+    static func bringForwardConfiguration() -> NSWorkspace.OpenConfiguration {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.appleEvent = NSAppleEventDescriptor(
+            eventClass: AEEventClass(0x6D6E_636C), // 'mncl'
+            eventID: AEEventID(0x6E6F_6F70), // 'noop'
+            targetDescriptor: nil,
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID))
+        return configuration
+    }
+
     private static func bringForward(_ app: URL, label: String) {
-        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration()) { running, error in
+        NSWorkspace.shared.openApplication(at: app, configuration: bringForwardConfiguration()) { running, error in
             if let error {
                 log.error("\(label, privacy: .public): bringing \(app.lastPathComponent, privacy: .public) forward failed: \(error.localizedDescription, privacy: .public)")
             } else {

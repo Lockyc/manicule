@@ -27,4 +27,13 @@ final class LauncherTests: FocusGuardedTestCase {
         XCTAssertEqual(Launcher.mode(for: safari, appRunning: false), .process)
         XCTAssertNil(Launcher.appBundle(of: safari))
     }
+
+    /// Launch Services sends a running app the Dock-click reopen event unless the open carries
+    /// another event, and Chrome answers a reopen with no visible window by opening a new one.
+    func testBringingForwardCarriesAnEventInPlaceOfReopen() throws {
+        let configuration = Launcher.bringForwardConfiguration()
+        XCTAssertTrue(configuration.activates)
+        let event = try XCTUnwrap(configuration.appleEvent)
+        XCTAssertNotEqual(event.eventID, AEEventID(kAEReopenApplication))
+    }
 }
