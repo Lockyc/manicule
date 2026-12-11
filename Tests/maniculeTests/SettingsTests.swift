@@ -101,11 +101,24 @@ final class SettingsTests: FocusGuardedTestCase {
         lockedFiles.append(file)
         let model = AppModel(store: ConfigStore(directory: dir), home: home, isInstalled: { $0 == .safari })
         model.config.rules = []
-        let problem = try XCTUnwrap(GeneralTab.saveProblem(model.saveRefusal))
+        let problem = try XCTUnwrap(model.saveProblem)
         XCTAssertTrue(problem.hasPrefix("Settings can't be saved: "), problem)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
         XCTAssertEqual(try Data(contentsOf: file), before)
-        XCTAssertNil(GeneralTab.saveProblem(nil))
+    }
+
+    /// A write that fails after a clean load shows above the tabs until the next good save.
+    func testAFailedWriteIsShownUntilASaveGoesThrough() throws {
+        let model = try seededModel()
+        XCTAssertNil(model.saveProblem)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
+        lockedFiles.append(dir)
+        model.config.rules = []
+        let problem = try XCTUnwrap(model.saveProblem)
+        XCTAssertTrue(problem.hasPrefix("Your last change wasn't saved: "), problem)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
+        model.config.rules.append(Rule.new(target: "safari"))
+        XCTAssertNil(model.saveProblem)
     }
 
     func testLoginItemToggleFollowsMacOSState() {

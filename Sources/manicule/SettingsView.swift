@@ -39,10 +39,16 @@ struct SettingsView: View {
     let model: AppModel
 
     var body: some View {
-        TabView {
-            TargetsTab(model: model).tabItem { Label("Targets", systemImage: "person.2") }
-            RulesTab(model: model).tabItem { Label("Rules", systemImage: "arrow.triangle.branch") }
-            GeneralTab(model: model).tabItem { Label("General", systemImage: "gearshape") }
+        VStack(alignment: .leading) {
+            // Above the tabs, so every tab shows a change that isn't on disk.
+            if let problem = model.saveProblem {
+                Text(problem).foregroundStyle(.red).textSelection(.enabled)
+            }
+            TabView {
+                TargetsTab(model: model).tabItem { Label("Targets", systemImage: "person.2") }
+                RulesTab(model: model).tabItem { Label("Rules", systemImage: "arrow.triangle.branch") }
+                GeneralTab(model: model).tabItem { Label("General", systemImage: "gearshape") }
+            }
         }
         .padding()
         .frame(minWidth: 680, minHeight: 440)
@@ -340,15 +346,8 @@ struct GeneralTab: View {
     @State private var loginStatus = LoginItem.status
     @State private var loginFailure: String?
 
-    static func saveProblem(_ refusal: String?) -> String? {
-        refusal.map { "Settings can't be saved: \($0)" }
-    }
-
     var body: some View {
         Form {
-            if let problem = Self.saveProblem(model.saveRefusal) {
-                Section { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
-            }
             if let aside = model.movedAside {
                 Section {
                     Text("Your previous settings couldn't be read and were kept in \(aside.lastPathComponent).")

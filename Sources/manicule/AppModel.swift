@@ -33,6 +33,9 @@ final class AppModel {
     private(set) var installed: Set<Browser> = []
     /// Why changes can't be saved (the config file couldn't be taken in safely); nil when they can.
     private(set) var saveRefusal: String?
+    /// What Settings shows above every tab when a change isn't on disk: a refusal from the load,
+    /// or the last save's error; nil once a save goes through.
+    private(set) var saveProblem: String?
     /// Where an unreadable config was moved this session ([`ConfigStore.movedAside`]).
     private(set) var movedAside: URL?
 
@@ -56,6 +59,7 @@ final class AppModel {
         unreadable = ProfileDiscovery.unreadableRoots(home: home)
         var loaded = store.load(discovered: discovered)
         saveRefusal = store.saveRefusal
+        saveProblem = saveRefusal.map { "Settings can't be saved: \($0)" }
         movedAside = store.movedAside
         loaded.merge(discovered: discovered)
         reloading = true
@@ -110,8 +114,14 @@ final class AppModel {
     }
 
     private func save() {
-        do { try store.save(config) } catch {
+        do {
+            try store.save(config)
+            saveProblem = nil
+        } catch let refused as ConfigStore.SaveRefused {
+            saveProblem = "Settings can't be saved: \(refused.reason)"
+        } catch {
             Self.log.error("config save failed: \(String(describing: error), privacy: .public)")
+            saveProblem = "Your last change wasn't saved: \(error.localizedDescription)"
         }
     }
 }
