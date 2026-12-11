@@ -234,6 +234,8 @@ struct RuleRow: View {
     /// The rule's target's name when `targets` doesn't hold it.
     let missingName: String
     let delete: () -> Void
+    /// True while the row asks whether to delete the rule: the config keeps no earlier copy.
+    @State private var confirmingDelete = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -241,7 +243,20 @@ struct RuleRow: View {
                 Toggle("Enabled", isOn: $rule.isEnabled).toggleStyle(.checkbox)
                     .disabled(!rule.isEnabled && !rule.hasCondition)
                 TextField("Title", text: $rule.title).font(.headline)
-                Button(role: .destructive, action: delete) { Label("Delete Rule", systemImage: "trash") }
+                Button(role: .destructive) { confirmingDelete = true } label: {
+                    Label("Delete Rule", systemImage: "trash")
+                }
+                .disabled(confirmingDelete)
+            }
+            if confirmingDelete {
+                HStack {
+                    Text("Delete this rule?")
+                    Button("Delete", role: .destructive) {
+                        confirmingDelete = false
+                        delete()
+                    }
+                    Button("Cancel") { confirmingDelete = false }.keyboardShortcut(.cancelAction)
+                }
             }
             if !rule.hasCondition {
                 Text("Fill in a condition to turn this rule on").foregroundStyle(.secondary)
