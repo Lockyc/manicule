@@ -300,4 +300,30 @@ final class ProfileIconTests: FocusGuardedTestCase {
         XCTAssertFalse(ProfileIcon.isCached(window))
         XCTAssertFalse(ProfileIcon.image(for: window) === first)
     }
+
+    /// The README's picker screenshot (`just screenshot`), rendered off screen from sample targets;
+    /// skipped unless `MANICULE_SCREENSHOT` names the PNG to write.
+    func testRenderReadmeScreenshot() throws {
+        guard let out = ProcessInfo.processInfo.environment["MANICULE_SCREENSHOT"] else {
+            throw XCTSkip("set MANICULE_SCREENSHOT to render docs/screenshots/picker.png")
+        }
+        let sample = [
+            // Profile folders no browser has, so no real profile picture on the rendering Mac is read.
+            Target(id: "work", browser: .chrome, profile: "Screenshot Work", name: "Chrome · Work", email: "work@example.com"),
+            Target(id: "home", browser: .chrome, profile: "Screenshot Home", name: "Chrome · Home", email: "me@example.com"),
+            Target(id: "firefox", browser: .firefox, profile: nil, name: "Firefox", email: nil),
+            Target(id: "safari", browser: .safari, profile: nil, name: "Safari", email: nil),
+        ]
+        let more = [Target(id: "extra", browser: .chromium, profile: "Screenshot Extra", name: "Chromium", email: nil)]
+        let link = IncomingLink(url: URL(string: "https://example.com/report")!, sourceApp: nil, receivedAt: Date())
+        let picker = PickerPanel()
+        picker.putOnScreen = { $0.alphaValue = 0; $0.orderBack(nil) }
+        picker.show(link, strip: Target.groupedByBrowser(sample), more: [more], preselected: "work") { _ in }
+        let content = try XCTUnwrap(picker.panel.contentView)
+        content.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: rep)
+        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        try png.write(to: URL(fileURLWithPath: out))
+    }
 }

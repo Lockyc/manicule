@@ -71,6 +71,11 @@ sparkle-bin:
 icon:
     plate icon --icns "{{icns}}" --png 256:Resources/icon.png Resources/AppIcon.svg
 
+# Render the README's picker screenshot off screen from sample targets
+[group("build")]
+screenshot:
+    MANICULE_SCREENSHOT="{{justfile_directory()}}/docs/screenshots/picker.png" swift test --filter testRenderReadmeScreenshot
+
 # Build and launch manicule
 [group("app")]
 run: bundle

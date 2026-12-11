@@ -6,6 +6,8 @@
 
 Every link you click opens in the right browser and the right profile. Manicule becomes your default browser and routes each link: a Google Workspace link carrying an account email goes straight to that account's Chrome profile, and a link it isn't sure of gets a fast icon-strip picker under the cursor. Pick with ⌥⏎ and that choice becomes a rule, so rules grow from use instead of being written up front. The name is the printer's pointing hand, ☞.
 
+![The picker over a link to example.com/report: the link at the top with a Copy button, then numbered tiles for Work and Home Chrome profiles, Firefox, Safari and More, with Work selected](docs/screenshots/picker.png)
+
 ## Install
 
 ```bash
