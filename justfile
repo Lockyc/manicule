@@ -90,7 +90,7 @@ install: bundle quit
     done
     cp -R "{{app}}" "{{installed}}"
     # the commit this build came from: lets a later release (lockstep.sh) tell whether it is newer before replacing it
-    xattr -w com.lockyc.build-commit "$(git rev-parse HEAD)$(git status --porcelain | grep -q . && echo -dirty)" "{{installed}}"
+    xattr -w com.lockyc.build-commit "$(git rev-parse HEAD)$([ -n "$(git status --porcelain)" ] && echo -dirty)" "{{installed}}"
     "{{lsregister}}" -f "{{installed}}"
     # `env -i`: a bare `open` hands the app this terminal's environment, which no Dock/Spotlight launch has.
     /usr/bin/env -i /usr/bin/open "{{installed}}"
