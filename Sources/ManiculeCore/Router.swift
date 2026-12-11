@@ -18,7 +18,10 @@ public struct IncomingLink: Equatable, Sendable {
 
     /// The key for per-host last choices and ⌥⏎ rules: the lowercased host, nil when the link has
     /// none (a `file` URL), so no host rule or host memory applies to it.
-    public var hostKey: String? {
+    public var hostKey: String? { Self.hostKey(of: url) }
+
+    /// `url`'s host key, the one rule rule matchers, last choices and the ⋯ menu share.
+    public static func hostKey(of url: URL) -> String? {
         guard let host = url.host?.lowercased(), !host.isEmpty else { return nil }
         return host
     }

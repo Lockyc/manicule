@@ -72,11 +72,21 @@ final class RuleTests: XCTestCase {
         XCTAssertTrue(rule([.hostSuffix(""), .pathContains("/x")]).hasCondition)
     }
 
-    func testAlwaysStripsWWW() {
+    /// ⌥⏎ on a www link covers that host, never its siblings: www.google.com must not take Docs or Meet.
+    func testAlwaysKeepsTheHostItWasPickedOn() {
         let r = Rule.always(host: "www.example.test", target: "chrome|Profile 3", name: "Chrome · Work")
-        XCTAssertEqual(r.matchers, [.hostSuffix("example.test")])
+        XCTAssertEqual(r.matchers, [.hostSuffix("www.example.test")])
         XCTAssertEqual(r.title, "www.example.test → Chrome · Work")
         XCTAssertEqual(r.target, "chrome|Profile 3")
+        XCTAssertTrue(r.matches(url: url("https://www.example.test/search"), sourceApp: nil))
+        XCTAssertFalse(r.matches(url: url("https://docs.example.test/d/1"), sourceApp: nil))
+    }
+
+    /// A value pasted with a stray space still matches: a URL holds no raw space to lose.
+    func testPaddedValuesMatch() {
+        XCTAssertTrue(Matcher.hostSuffix(" example.test ").matches(url("https://a.example.test/")))
+        XCTAssertTrue(Matcher.hostExact("example.test ").matches(url("https://example.test/")))
+        XCTAssertTrue(Matcher.pathContains(" /docs").matches(url("https://example.test/docs/1")))
     }
 
     func testEmptyHostNeverMatchesHostMatchers() {

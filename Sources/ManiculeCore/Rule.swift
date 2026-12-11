@@ -9,22 +9,25 @@ public enum Matcher: Codable, Hashable, Sendable {
     case urlContains(String)
     case regex(String)
 
-    /// Host matchers never match a URL without a host (file://); an invalid regex never matches.
+    /// Host matchers never match a URL without a host (file://); an invalid regex never matches. A
+    /// value's surrounding whitespace is ignored, as `Rule.hasCondition` ignores it: a URL holds no
+    /// raw space, so a pasted stray one would otherwise leave an enabled rule that never fires.
     public func matches(_ url: URL) -> Bool {
+        let v = value.trimmingCharacters(in: .whitespaces)
         switch self {
-        case .hostExact(let h):
-            guard let host = Self.host(of: url), !h.isEmpty else { return false }
-            return host == h.lowercased()
-        case .hostSuffix(let s):
-            guard let host = Self.host(of: url), !s.isEmpty else { return false }
-            let suffix = s.lowercased()
+        case .hostExact:
+            guard let host = IncomingLink.hostKey(of: url), !v.isEmpty else { return false }
+            return host == v.lowercased()
+        case .hostSuffix:
+            guard let host = IncomingLink.hostKey(of: url), !v.isEmpty else { return false }
+            let suffix = v.lowercased()
             return host == suffix || host.hasSuffix("." + suffix)
-        case .pathContains(let p):
-            return url.path.contains(p)
-        case .queryContains(let q):
-            return (url.query ?? "").contains(q)
-        case .urlContains(let u):
-            return url.absoluteString.contains(u)
+        case .pathContains:
+            return url.path.contains(v)
+        case .queryContains:
+            return (url.query ?? "").contains(v)
+        case .urlContains:
+            return url.absoluteString.contains(v)
         case .regex(let pattern):
             guard let re = try? NSRegularExpression(pattern: pattern) else { return false }
             let s = url.absoluteString
@@ -76,11 +79,6 @@ public enum Matcher: Codable, Hashable, Sendable {
              .queryContains(let v), .urlContains(let v), .regex(let v): v
         }
     }
-
-    private static func host(of url: URL) -> String? {
-        guard let h = url.host?.lowercased(), !h.isEmpty else { return nil }
-        return h
-    }
 }
 
 public struct Rule: Codable, Hashable, Identifiable, Sendable {
@@ -121,9 +119,10 @@ public struct Rule: Codable, Hashable, Identifiable, Sendable {
     }
 
     /// The picker's ⌥⏎: always open this host (and its subdomains) in `target`, titled with its `name`.
+    /// The host is kept as given, `www.` included: stripping it would widen a pick on
+    /// www.google.com to docs, drive and meet.google.com.
     public static func always(host: String, target: String, name: String) -> Rule {
-        let bare = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-        return Rule(title: "\(host) → \(name)", matchers: [.hostSuffix(bare)], target: target)
+        Rule(title: "\(host) → \(name)", matchers: [.hostSuffix(host)], target: target)
     }
 
     /// A rule added in Settings: one empty condition, off until the user fills it in and turns it on.
