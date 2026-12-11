@@ -81,8 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func receive(_ link: IncomingLink) {
         switch Router.decide(link, state: model.routerState) {
-        case .open(let target, _):
-            open(link, in: target)
+        case .open(let target, let reason):
+            open(link, in: target, why: describe(reason))
             model.config.recordOutcome(link, target: target.id)
         case .pick(let preselected):
             if queue.enqueue(link) { present(link, preselected: preselected) }
@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Launch first: recording saves the config, which the link shouldn't wait on.
             let state = model.routerState
             if let target = state.target(id) {
-                open(link, in: target)
+                open(link, in: target, why: always ? "picked, always" : "picked")
             } else {
                 Self.log.error("picked target \(id, privacy: .public) can't open on this Mac")
             }
@@ -127,15 +127,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .pick(let preselected):
                 present(link, preselected: preselected)
                 return
-            case .open(let target, _):
-                open(link, in: target)
+            case .open(let target, let reason):
+                open(link, in: target, why: describe(reason))
                 model.config.recordOutcome(link, target: target.id)
                 next = queue.resolveCurrent()
             }
         }
     }
 
-    private func open(_ link: IncomingLink, in target: Target) {
+    /// What decided a link without the picker, for the launch line: the rule by title and id, or
+    /// the account email in the URL.
+    private func describe(_ reason: Reason) -> String {
+        switch reason {
+        case .accountEmail: return "account email"
+        case .rule(let id):
+            let title = model.config.rules.first { $0.id == id }?.title ?? "?"
+            return "rule \(title) (\(id.uuidString))"
+        }
+    }
+
+    /// Launches `link` in `target`, logging `why` it went there.
+    private func open(_ link: IncomingLink, in target: Target, why: String) {
+        Self.log.info("open in \(target.name, privacy: .public): \(why, privacy: .public)")
         let apps = model.discovered
             .first { $0.browser == target.browser && ($0.directory == (target.profile ?? "")) }?
             .installedWebApps ?? []
