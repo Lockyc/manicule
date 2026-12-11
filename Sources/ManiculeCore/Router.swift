@@ -67,9 +67,15 @@ public struct RouterState: Sendable {
     /// A Meet link's strip while cooee is available: every available cooee profile, pinned or not
     /// (plain cooee when there are none), in `targets` order; empty when cooee isn't available.
     public var meetStrip: [Target] {
-        let cooee = targets.filter { $0.browser == .cooee && available.contains($0.id) }
+        let cooee = targets.filter { $0.browser.opensOnlyMeet && available.contains($0.id) }
         let profiles = cooee.filter { $0.id != Cooee.plainID }
         return profiles.isEmpty ? cooee : profiles
+    }
+
+    /// Whether `link` goes to cooee: a Meet link while cooee is available. Every other link stays
+    /// out of it.
+    public func routesToCooee(_ link: IncomingLink) -> Bool {
+        Cooee.isMeet(link.url) && !meetStrip.isEmpty
     }
 
     /// The strip, one group per browser.
@@ -103,17 +109,17 @@ public enum Router {
     public static func decide(_ link: IncomingLink, state: RouterState) -> Decision {
         let google = GoogleLink(url: link.url)
         let meet = Cooee.isMeet(link.url)
-        let toCooee = meet && !state.meetStrip.isEmpty
+        let toCooee = state.routesToCooee(link)
 
         if let email = google?.email,
            let t = state.targets.first(where: {
-               ($0.browser == .cooee) == toCooee && $0.email?.lowercased() == email && state.available.contains($0.id)
+               $0.browser.opensOnlyMeet == toCooee && $0.email?.lowercased() == email && state.available.contains($0.id)
            }) {
             return .open(t, .accountEmail)
         }
 
         for rule in state.rules where rule.matches(url: link.url, sourceApp: link.sourceApp) {
-            if let t = state.target(rule.target), meet || t.browser != .cooee { return .open(t, .rule(rule.id)) }
+            if let t = state.target(rule.target), meet || !t.browser.opensOnlyMeet { return .open(t, .rule(rule.id)) }
         }
 
         let layout = pickerLayout(link, state: state)
@@ -131,9 +137,9 @@ public enum Router {
     /// pinned strip and ⋯ without cooee.
     public static func pickerLayout(_ link: IncomingLink, state: RouterState) -> (strip: [[Target]], more: [[Target]]) {
         let strip = state.meetStrip
-        guard Cooee.isMeet(link.url), !strip.isEmpty else {
+        guard state.routesToCooee(link) else {
             func withoutCooee(_ groups: [[Target]]) -> [[Target]] {
-                groups.filter { $0.first?.browser != .cooee }
+                groups.filter { $0.first?.browser.opensOnlyMeet != true }
             }
             return (withoutCooee(state.pickerGroups), withoutCooee(state.overflowGroups))
         }

@@ -204,7 +204,7 @@ struct RulesTab: View {
                 }
             }
             // A new rule's empty condition can't match Meet, so it can't open in cooee.
-            let newRuleTarget = model.config.orderedTargets.first { $0.browser != .cooee }
+            let newRuleTarget = model.config.orderedTargets.first { !$0.browser.opensOnlyMeet }
             HStack {
                 Button("Add Rule") {
                     guard let newRuleTarget else { return }
@@ -270,8 +270,8 @@ struct RuleRow: View {
                 if rule.canMatchMeet {
                     ForEach(targets) { Text($0.name).tag($0.id) }
                 } else {
-                    ForEach(targets.filter { $0.browser != .cooee }) { Text($0.name).tag($0.id) }
-                    let cooee = targets.filter { $0.browser == .cooee }
+                    ForEach(targets.filter { !$0.browser.opensOnlyMeet }) { Text($0.name).tag($0.id) }
+                    let cooee = targets.filter { $0.browser.opensOnlyMeet }
                     if !cooee.isEmpty {
                         // The rule's own cooee target stays selectable, so showing the row changes nothing.
                         Section("cooee opens only Meet links") {
