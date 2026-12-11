@@ -34,16 +34,24 @@ final class Launcher {
             NSWorkspace.shared.runningApplications.contains { $0.bundleURL?.standardizedFileURL == url.standardizedFileURL }
         } ?? false
         let start = ContinuousClock.now
-        switch Self.mode(for: command, appRunning: running) {
+        let mode = Self.mode(for: command, appRunning: running)
+        if let app {
+            Self.log.notice("""
+                \(label, privacy: .public): \(String(describing: mode), privacy: .public), \
+                running=\(running, privacy: .public), \(Self.windows(of: app), privacy: .public)
+                """)
+        }
+        switch mode {
         case .process:
             let process = Process()
             process.executableURL = URL(fileURLWithPath: command.executable)
             process.arguments = command.arguments
             process.terminationHandler = { process in
                 let status = process.terminationStatus
-                Self.log.info("""
+                Self.log.notice("""
                     \(label, privacy: .public): \(URL(fileURLWithPath: command.executable).lastPathComponent, privacy: .public) \
-                    exited \(status, privacy: .public) after \(Self.ms(since: start), privacy: .public)
+                    exited \(status, privacy: .public) after \(Self.ms(since: start), privacy: .public), \
+                    \(app.map(Self.windows(of:)) ?? "", privacy: .public)
                     """)
                 guard let app, status == 0 else { return }
                 DispatchQueue.main.async { Self.bringForward(app, label: label) }
@@ -56,7 +64,7 @@ final class Launcher {
                 if let error {
                     Self.log.error("\(label, privacy: .public): starting \(app.lastPathComponent, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
                 } else {
-                    Self.log.info("\(label, privacy: .public): started \(app.lastPathComponent, privacy: .public) in \(Self.ms(since: start), privacy: .public)")
+                    Self.log.notice("\(label, privacy: .public): started \(app.lastPathComponent, privacy: .public) in \(Self.ms(since: start), privacy: .public)")
                 }
             }
         }
@@ -82,9 +90,31 @@ final class Launcher {
             if let error {
                 log.error("\(label, privacy: .public): bringing \(app.lastPathComponent, privacy: .public) forward failed: \(error.localizedDescription, privacy: .public)")
             } else {
-                log.info("\(label, privacy: .public): \(app.lastPathComponent, privacy: .public) active=\(running?.isActive ?? false, privacy: .public)")
+                log.notice("\(label, privacy: .public): \(app.lastPathComponent, privacy: .public) active=\(running?.isActive ?? false, privacy: .public)")
+            }
+            // A window the browser opens in answer to the activation appears after the open returns.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                log.notice("\(label, privacy: .public): after bringing forward, \(windows(of: app), privacy: .public)")
             }
         }
+    }
+
+    /// The app's normal windows: all of them (minimized and on other Spaces too), and those on
+    /// the current Space. Taken at each launch step, it shows which step opened a window.
+    static func windows(of app: URL) -> String {
+        let pids = Set(NSWorkspace.shared.runningApplications
+            .filter { $0.bundleURL?.standardizedFileURL == app.standardizedFileURL }
+            .map(\.processIdentifier))
+        func count(_ option: CGWindowListOption) -> Int {
+            let info = CGWindowListCopyWindowInfo(option, kCGNullWindowID) as? [[String: Any]] ?? []
+            return info.filter { window in
+                guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid),
+                      window[kCGWindowLayer as String] as? Int == 0,
+                      let bounds = window[kCGWindowBounds as String] as? [String: Double] else { return false }
+                return (bounds["Height"] ?? 0) > 200
+            }.count
+        }
+        return "windows=\(count(.optionAll)) onThisSpace=\(count(.optionOnScreenOnly))"
     }
 
     private static func ms(since start: ContinuousClock.Instant) -> String {
